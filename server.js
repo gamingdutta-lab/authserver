@@ -1,8 +1,8 @@
-const WebSocket = require('ws');
+const express = require('express');
 
-const PORT = process.env.PORT || 10000;
+const app = express();
 
-const wss = new WebSocket.Server({ port: PORT });
+app.use(express.json());
 
 const keys = {
     "TEST123": {
@@ -11,62 +11,44 @@ const keys = {
     }
 };
 
-wss.on('connection', function(ws) {
+app.post('/login', (req, res) => {
 
-    console.log("Client connected");
+    const { license_key, hwid } = req.body;
 
-    ws.on('message', function(message) {
+    if (!keys[license_key]) {
 
-        try {
+        return res.json({
+            status: "failed",
+            message: "Invalid key"
+        });
 
-            let data = JSON.parse(message);
+    }
 
-            let key = data.license_key;
-            let hwid = data.hwid;
+    if (
+        keys[license_key].hwid !== "" &&
+        keys[license_key].hwid !== hwid
+    ) {
 
-            if (!keys[key]) {
+        return res.json({
+            status: "failed",
+            message: "HWID mismatch"
+        });
 
-                ws.send(JSON.stringify({
-                    status:"failed",
-                    message:"Invalid key"
-                }));
+    }
 
-                return;
-            }
+    if (keys[license_key].hwid === "") {
+        keys[license_key].hwid = hwid;
+    }
 
-            if (
-                keys[key].hwid !== "" &&
-                keys[key].hwid !== hwid
-            ) {
-
-                ws.send(JSON.stringify({
-                    status:"failed",
-                    message:"HWID mismatch"
-                }));
-
-                return;
-            }
-
-            if (keys[key].hwid === "") {
-                keys[key].hwid = hwid;
-            }
-
-            ws.send(JSON.stringify({
-                status:"success",
-                expiry: keys[key].expiry
-            }));
-
-        } catch(e) {
-
-            ws.send(JSON.stringify({
-                status:"failed",
-                message:"Server error"
-            }));
-
-        }
-
+    return res.json({
+        status: "success",
+        expiry: keys[license_key].expiry
     });
 
 });
 
-console.log("Server running");
+const PORT = process.env.PORT || 10000;
+
+app.listen(PORT, () => {
+    console.log("Server running");
+});
